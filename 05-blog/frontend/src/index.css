@@ -1,3 +1,7 @@
+* {
+    box-sizing: border-box;
+}
+
 body {
     font-family: 'Segoe UI', Arial, sans-serif;
     background: #f5f6fa;
@@ -13,6 +17,18 @@ body {
     border-radius: 14px;
     box-shadow: 0 6px 32px rgba(40, 42, 60, 0.09);
     padding: 36px 32px;
+}
+
+.post-details {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 28px rgba(40, 42, 60, 0.10);
+    padding: 38px 34px 24px 34px;
+}
+
+/* Long words and links must not make the page wider than the screen. */
+.post-title, .post-content, .post-meta, .comment-item, h1 {
+    overflow-wrap: anywhere;
 }
 
 .post-list {
@@ -131,8 +147,25 @@ h1, h2, h3 {
     color: #183992;
 }
 
+button:disabled, .btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 hr {
     border: 0;
     border-top: 1.5px solid #ececec;
     margin: 15px 0;
+}
+
+@media (max-width: 600px) {
+    .app-container {
+        margin: 0;
+        border-radius: 0;
+        padding: 20px 14px;
+    }
+
+    .post-card, .post-details {
+        padding: 18px 16px;
+    }
 }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { Post } from '../types';
 import { errorMessage, getPost } from '../api';
+import { formatDate } from '../formatDate';
 import CommentForm from './CommentForm';
 
 interface Props {
@@ -24,22 +25,15 @@ const PostDetails: React.FC<Props> = ({ id, onBack }) => {
         </button>
     );
 
-    if (error) return <div>{backButton}<div style={{ color: 'red' }}>{error}</div></div>;
+    if (error) return <div>{backButton}<div role="alert" style={{ color: 'red' }}>{error}</div></div>;
     if (!post) return <div style={{ textAlign: 'center', margin: 50 }}>Loading...</div>;
 
     return (
-        <div style={{
-            maxWidth: 700,
-            margin: '0 auto',
-            background: '#fff',
-            borderRadius: 12,
-            boxShadow: '0 4px 28px rgba(40,42,60,0.10)',
-            padding: '38px 34px 24px 34px',
-        }}>
+        <div className="post-details">
             {backButton}
             <h1 style={{ color: '#143585', fontSize: '2.15rem', marginBottom: 7 }}>{post.title}</h1>
             <div className="post-meta" style={{ marginBottom: 10 }}>
-                by <b>{post.author}</b> &middot; {post.date}
+                by <b>{post.author}</b> &middot; {formatDate(post.date)}
             </div>
             <hr />
             <div className="post-content" style={{
@@ -58,6 +52,7 @@ const PostDetails: React.FC<Props> = ({ id, onBack }) => {
                     <li key={c.id} className="comment-item">
                         <span className="comment-author">{c.author}:</span>
                         <span className="comment-content">{c.content}</span>
+                        <div className="post-meta">{formatDate(c.date)}</div>
                     </li>
                 ))}
             </ul>

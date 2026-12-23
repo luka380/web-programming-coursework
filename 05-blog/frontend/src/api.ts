@@ -1,23 +1,35 @@
-import axios from 'axios';
 import type { Post, Comment } from './types';
 
-const api = axios.create({ baseURL: '/api' });
+let onSessionExpired: () => void = () => {};
 
-api.interceptors.request.use(config => {
+/** Sets what happens when the server no longer accepts the saved token. */
+export function setSessionExpiredHandler(handler: () => void) {
+    onSessionExpired = handler;
+}
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+    const headers = new Headers();
     const token = localStorage.getItem('token');
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (body !== undefined) headers.set('Content-Type', 'application/json');
+
+    let response: Response;
+    try {
+        response = await fetch(`/api${path}`, {
+            method: body === undefined ? 'GET' : 'POST',
+            headers,
+            body: JSON.stringify(body),
+        });
+    } catch {
+        throw new Error('No connection with the server');
     }
-    return config;
-});
-
-api.interceptors.response.use(undefined, error => Promise.reject(new Error(describeError(error))));
-
-function describeError(error: unknown): string {
-    if (!axios.isAxiosError(error)) return String(error);
-    if (error.response) return error.response.data?.message || `Error ${error.response.status}`;
-    if (error.request) return 'No connection with the server';
-    return error.message;
+    if (!response.ok) {
+        // Without a token, 401 means that the login itself failed.
+        if (response.status === 401 && token) onSessionExpired();
+        const error = await response.json().catch(() => null) as { message?: string } | null;
+        throw new Error(error?.message || `Error ${response.status}`);
+    }
+    return response.json() as Promise<T>;
 }
 
 export function errorMessage(error: unknown): string {
@@ -25,26 +37,22 @@ export function errorMessage(error: unknown): string {
 }
 
 export async function login(username: string, password: string): Promise<string> {
-    const response = await api.post<{ token: string }>('/login', { username, password });
-    return response.data.token;
+    const { token } = await request<{ token: string }>('/login', { username, password });
+    return token;
 }
 
-export async function getPosts(): Promise<Post[]> {
-    const response = await api.get<Post[]>('/posts');
-    return response.data;
+export function getPosts(): Promise<Post[]> {
+    return request('/posts');
 }
 
-export async function getPost(id: number): Promise<Post> {
-    const response = await api.get<Post>(`/posts/${id}`);
-    return response.data;
+export function getPost(id: number): Promise<Post> {
+    return request(`/posts/${id}`);
 }
 
-export async function createPost(post: { title: string; content: string }): Promise<Post> {
-    const response = await api.post<Post>('/posts', post);
-    return response.data;
+export function createPost(post: { title: string; content: string }): Promise<Post> {
+    return request('/posts', post);
 }
 
-export async function addComment(postId: number, content: string): Promise<Comment> {
-    const response = await api.post<Comment>(`/posts/${postId}/comments`, { content });
-    return response.data;
+export function addComment(postId: number, content: string): Promise<Comment> {
+    return request(`/posts/${postId}/comments`, { content });
 }

@@ -42,12 +42,13 @@ const CommentForm: React.FC<Props> = ({ postId, onComment }) => {
             <div style={{ fontWeight: 500, fontSize: '1.04em', marginBottom: 6, color: '#2054e7' }}>
                 Add a Comment as <span style={{ color:'#143585' }}>{user}</span>
             </div>
-            {error && <div style={{ color: "red", marginBottom: 8 }}>{error}</div>}
+            {error && <div role="alert" style={{ color: "red", marginBottom: 8 }}>{error}</div>}
             <input
                 type="text"
                 placeholder="Your Comment"
+                aria-label="Your Comment"
                 value={content}
-                maxLength={200}
+                maxLength={500}
                 required
                 style={{ width: "100%", marginBottom: 10 }}
                 onChange={e => setContent(e.target.value)}

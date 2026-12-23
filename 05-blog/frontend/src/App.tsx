@@ -3,7 +3,8 @@ import LoginForm from "./components/LoginForm";
 import PostList from "./components/PostList";
 import NewPostForm from "./components/NewPostForm";
 import PostDetails from "./components/PostDetails";
-import { AuthProvider, useAuth } from "./auth";
+import AuthProvider from "./components/AuthProvider";
+import { useAuth } from "./auth";
 
 const MainApp: React.FC = () => {
     const { user, logout } = useAuth();
@@ -14,8 +15,8 @@ const MainApp: React.FC = () => {
 
     return (
         <div className="app-container">
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                <div style={{ fontSize: "1.15em" }}>Logged in as <b style={{ color: "#2054e7" }}>{user}</b></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+                <div style={{ fontSize: "1.15em", overflowWrap: "anywhere" }}>Logged in as <b style={{ color: "#2054e7" }}>{user}</b></div>
                 <button className="btn" style={{ background: "#e4e7f4", color: "#132" }} onClick={logout}>Log out</button>
             </div>
             {adding ? (

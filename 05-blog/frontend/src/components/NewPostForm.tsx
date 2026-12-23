@@ -33,24 +33,26 @@ const NewPostForm: React.FC<Props> = ({ onDone }) => {
                   border: '1.5px solid #e2e4ec',
                   borderRadius: 12,
                   boxShadow: '0 2px 10px rgba(40,42,60,0.08)',
-                  padding: '28px 30px'
+                  padding: '24px 20px'
               }}>
             <h2 style={{ color: '#2054e7', margin: '0 0 18px 0', textAlign: 'center' }}>Add a New Post</h2>
-            {error && <div style={{ color: "red", marginBottom: 8 }}>{error}</div>}
+            {error && <div role="alert" style={{ color: "red", marginBottom: 8 }}>{error}</div>}
             <input
                 type="text"
                 placeholder="Post Title"
+                aria-label="Post Title"
                 value={title}
-                maxLength={80}
+                maxLength={100}
                 required
                 style={{ width: "100%", marginBottom: 14 }}
                 onChange={e => setTitle(e.target.value)}
             />
             <textarea
                 placeholder="Write your post here..."
+                aria-label="Post text"
                 value={content}
                 required
-                maxLength={800}
+                maxLength={5000}
                 rows={7}
                 style={{
                     width: '100%',
