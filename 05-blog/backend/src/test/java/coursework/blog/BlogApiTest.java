@@ -8,18 +8,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.glassfish.grizzly.http.server.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -157,6 +162,32 @@ class BlogApiTest {
     }
 
     @Test
+    void keepsConnectionOpenWhenClientOffersHttp2() throws IOException {
+        // The JSON ends too early, so a server that does not respect Content-Length would wait for the rest.
+        String body = "{";
+        String request = "POST /api/login HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+                + "Connection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAEAAEAAAAIAAAAB\r\n"
+                + "Content-Length: ";
+        try (Socket socket = new Socket("localhost", config.port())) {
+            socket.setSoTimeout(5_000);
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+
+            // Unknown credentials get a response that leaves the connection open.
+            String credentials = "{\"username\": \"nobody\", \"password\": \"wrong\"}";
+            for (int i = 0; i < 2; i++) {
+                send(socket, request + credentials.length() + "\r\n\r\n" + credentials);
+                assertEquals("HTTP/1.1 401 Unauthorized", readResponse(in).getFirst());
+            }
+            send(socket, request + body.length() + "\r\n\r\n" + body);
+            List<String> last = readResponse(in);
+            assertEquals("HTTP/1.1 400 Bad Request", last.getFirst());
+            // A server that closes the connection has to say so, or the client could use it again.
+            assertTrue(last.contains("Connection: close"));
+        }
+    }
+
+    @Test
     void deletedUserCannotPost() throws Exception {
         String token = login("ana");
         execute("DELETE FROM users WHERE username = 'ana'");
@@ -196,6 +227,26 @@ class BlogApiTest {
 
     private static HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
         return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static void send(Socket socket, String request) throws IOException {
+        socket.getOutputStream().write(request.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Returns the status line and headers, and skips the body. */
+    private static List<String> readResponse(BufferedReader in) throws IOException {
+        List<String> head = new ArrayList<>();
+        int length = 0;
+        String line;
+        while ((line = in.readLine()) != null && !line.isEmpty()) {
+            head.add(line);
+            if (line.startsWith("Content-Length: ")) {
+                length = Integer.parseInt(line.substring("Content-Length: ".length()));
+            }
+        }
+        assertFalse(head.isEmpty(), "The server closed the connection without an answer");
+        assertEquals(length, in.read(new char[length], 0, length));
+        return head;
     }
 
     private static JsonObject object(HttpResponse<String> response) {

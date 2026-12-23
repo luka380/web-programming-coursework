@@ -45,6 +45,7 @@ public class Main {
         HttpServer server = GrizzlyHttpServerFactory.createHttpServer(address, api, false);
         server.getServerConfiguration()
                 .addHttpHandler(new CLStaticHttpHandler(Main.class.getClassLoader(), "web/"), "/");
+        server.getListeners().forEach(listener -> listener.registerAddOn(new IgnoreUpgrades()));
         server.start();
         return server;
     }
