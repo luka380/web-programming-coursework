@@ -1,0 +1,22 @@
+#searchBar {
+    width: 200px;
+}
+
+.cropped-image {
+    height: 400px;
+    object-fit: cover;
+    object-position: center;
+}
+
+.missing-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 400px;
+    background-color: #eee;
+    color: #666;
+}
+
+.details-image {
+    max-height: 80vh;
+}
