@@ -14,7 +14,9 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: npm
-    directory: "/05-blog/frontend"
+    directories:
+      - "/05-blog/frontend"
+      - "/06-museum-browser"
     schedule:
       interval: weekly
     groups:
@@ -28,3 +30,8 @@ updates:
     groups:
       compose-minor-and-patch:
         update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
