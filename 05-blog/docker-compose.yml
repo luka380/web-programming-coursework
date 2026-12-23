@@ -1,7 +1,7 @@
 # PostgreSQL for local development. Reads its settings from .env.
 services:
   database:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: blog
       POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
-      - blog-data:/var/lib/postgresql/data
+      - blog-data:/var/lib/postgresql
 
 volumes:
   blog-data:

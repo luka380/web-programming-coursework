@@ -21,6 +21,9 @@ A small blog where logged-in users write posts and comment on them.
    docker compose up -d
    ```
 
+   The database uses PostgreSQL 18, which cannot read a volume created by PostgreSQL 17. If you ran
+   this project before, remove the old volume first with `docker compose down -v`. This deletes its data.
+
 3. Build the frontend:
 
    ```bash
