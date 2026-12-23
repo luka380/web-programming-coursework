@@ -3,61 +3,94 @@ package coursework.chat;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 /** Console client: one thread prints server messages while the main thread sends typed lines. */
 public class ChatClient {
-    private static final String SERVER_ADDRESS = "localhost";
+    private static final String DEFAULT_HOST = "localhost";
+    private static final Duration LEAVE_TIMEOUT = Duration.ofSeconds(2);
 
-    public static void main(String[] args) throws IOException {
-        try (Socket socket = new Socket(SERVER_ADDRESS, ChatProtocol.PORT);
-             BufferedReader in = new BufferedReader(
-                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-             PrintWriter out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8)) {
-            BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in));
+    private final BufferedReader keyboard;
+    private final PrintStream screen;
+    private volatile boolean leaving;
 
-            if (register(in, out, keyboard)) {
-                Thread.ofPlatform().daemon().start(() -> printMessages(in));
-                sendMessages(out, keyboard);
-            }
+    ChatClient(BufferedReader keyboard, PrintStream screen) {
+        this.keyboard = keyboard;
+        this.screen = screen;
+    }
+
+    public static void main(String[] args) {
+        String host = args.length > 0 ? args[0] : DEFAULT_HOST;
+        try {
+            new ChatClient(new BufferedReader(new InputStreamReader(System.in)), System.out)
+                    .run(host, ChatProtocol.PORT);
+        } catch (IOException e) {
+            System.err.println("Could not reach the chat server at " + host + ":" + ChatProtocol.PORT
+                    + ". Is it running?");
+            System.exit(1);
         }
     }
 
-    private static boolean register(BufferedReader in, PrintWriter out, BufferedReader keyboard) throws IOException {
+    void run(String host, int port) throws IOException {
+        try (Socket socket = new Socket(host, port);
+             BufferedReader in = new BufferedReader(
+                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+             PrintWriter out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8)) {
+            if (register(in, out)) {
+                Thread printer = Thread.ofPlatform().daemon().start(() -> printMessages(in));
+                sendMessages(out);
+                // The server closes the connection after "exit". Until then it may still send messages.
+                printer.join(LEAVE_TIMEOUT);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private boolean register(BufferedReader in, PrintWriter out) throws IOException {
         String serverMessage;
         while ((serverMessage = in.readLine()) != null) {
-            System.out.println(serverMessage);
+            screen.println(serverMessage);
             if (serverMessage.startsWith(ChatProtocol.WELCOME_PREFIX)) {
                 return true;
             }
-            String username = keyboard.readLine();
-            if (username == null) {
-                return false;
+            if (ChatProtocol.asksForUsername(serverMessage)) {
+                String username = keyboard.readLine();
+                if (username == null) {
+                    return false;
+                }
+                out.println(username);
             }
-            out.println(username);
         }
         return false;
     }
 
-    private static void sendMessages(PrintWriter out, BufferedReader keyboard) throws IOException {
+    private void sendMessages(PrintWriter out) throws IOException {
         String text;
-        while ((text = keyboard.readLine()) != null && !text.equalsIgnoreCase(ChatProtocol.EXIT_COMMAND)) {
+        while ((text = keyboard.readLine()) != null && !text.strip().equalsIgnoreCase(ChatProtocol.EXIT_COMMAND)) {
             out.println(text);
         }
+        leaving = true;
         out.println(ChatProtocol.EXIT_COMMAND);
     }
 
-    private static void printMessages(BufferedReader in) {
+    private void printMessages(BufferedReader in) {
         try {
             String message;
             while ((message = in.readLine()) != null) {
-                System.out.println(message);
+                screen.println(message);
             }
-            System.out.println("Disconnected from the server.");
         } catch (IOException e) {
-            // The socket was closed because the user left the chat.
+            // Reported below: a broken connection means the same to the user as a closed one.
+        }
+        if (!leaving) {
+            screen.println("Disconnected from the server.");
+            // The main thread is waiting for the keyboard, which cannot be interrupted.
+            System.exit(1);
         }
     }
 }
