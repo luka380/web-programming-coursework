@@ -3,6 +3,7 @@ package coursework.defense;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.Callable;
@@ -111,7 +112,7 @@ public class DefenseSimulation {
                 Thread.currentThread().getName(), arrival, examiner, start, duration, 5 + random.nextInt(6));
         defenses.add(defense);
         System.out.printf("%s | arrived: %d ms | examiner: %s | started: %d ms | duration: %d ms | score: %d%n",
-                defense.thread(), arrival, examiner.name().toLowerCase(), start, duration, defense.score());
+                defense.thread(), arrival, examiner.name().toLowerCase(Locale.ROOT), start, duration, defense.score());
     }
 
     private long elapsedMillis() {
