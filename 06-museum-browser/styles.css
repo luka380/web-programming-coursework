@@ -1,5 +1,14 @@
-#searchBar {
-    width: 200px;
+/* From this width on, Bootstrap shows the navigation in one row. */
+@media (min-width: 992px) {
+    #searchBar {
+        width: 200px;
+    }
+}
+
+@media (max-width: 991.98px) {
+    #searchBar {
+        margin-top: 8px;
+    }
 }
 
 .cropped-image {

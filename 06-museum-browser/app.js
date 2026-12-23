@@ -2,21 +2,45 @@ const API_URL = 'https://collectionapi.metmuseum.org/public/collection/v1';
 // The v1 search endpoint was retired in October 2026. Its replacement returns results page by page.
 const SEARCH_URL = 'https://collectionapi.metmuseum.org/public/collection/v1.1/search';
 const ITEMS_PER_PAGE = 10;
+const RETRY_DELAY_MILLIS = 1000;
 
 const urlParams = new URLSearchParams(window.location.search);
 
 // --- API ---
 
-async function fetchJson(url) {
+class NotFoundError extends Error {}
+
+async function fetchOnce(url) {
     const response = await fetch(url);
+    if (response.status === 404) {
+        throw new NotFoundError(`Nothing found at ${url}`);
+    }
     if (!response.ok) {
         throw new Error(`The museum API responded with status ${response.status}`);
     }
     return response.json();
 }
 
+/** The API sometimes refuses a request when many are sent at once, so a failed request is repeated once. */
+async function fetchJson(url) {
+    try {
+        return await fetchOnce(url);
+    } catch (error) {
+        if (error instanceof NotFoundError) {
+            throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MILLIS));
+        return fetchOnce(url);
+    }
+}
+
 function fetchItem(id) {
-    return fetchJson(`${API_URL}/objects/${encodeURIComponent(id)}`);
+    return fetchJson(`${API_URL}/objects/${id}`);
+}
+
+/** IDs come from the address of the page, which anyone can change. */
+function isId(value) {
+    return /^\d+$/.test(value);
 }
 
 /** Returns a function that loads the item IDs of one page and the total number of items. */
@@ -103,14 +127,8 @@ async function initNavigation() {
         window.location.href = `items.html?${new URLSearchParams({ departmentId: dropdown.value })}`;
     });
 
-    const searchBar = document.getElementById('searchBar');
-    searchBar.value = urlParams.get('search') ?? '';
-    searchBar.addEventListener('keydown', event => {
-        const query = searchBar.value.trim();
-        if (event.key === 'Enter' && query) {
-            window.location.href = `items.html?${new URLSearchParams({ search: query })}`;
-        }
-    });
+    // The search form needs no script: the browser opens items.html?search=...
+    document.getElementById('searchBar').value = urlParams.get('search') ?? '';
 
     try {
         const { departments } = await fetchJson(`${API_URL}/departments`);
@@ -126,10 +144,16 @@ async function initNavigation() {
     }
 }
 
+/** Keeps the page number in the address, so that going back from an item returns to the same page. */
+function rememberPage(page) {
+    urlParams.set('page', page);
+    history.replaceState(null, '', `?${urlParams}`);
+}
+
 function initItemsPage() {
-    const query = urlParams.get('search');
+    const query = urlParams.get('search')?.trim();
     const departmentId = urlParams.get('departmentId');
-    if (!query && !departmentId) {
+    if (!query && !isId(departmentId)) {
         showStatus('Choose a department or search for an item.');
         return;
     }
@@ -138,7 +162,7 @@ function initItemsPage() {
     const itemsList = document.getElementById('itemsList');
     const previousButton = document.getElementById('previousPage');
     const nextButton = document.getElementById('nextPage');
-    let currentPage = 1;
+    let currentPage = Math.max(1, Number.parseInt(urlParams.get('page'), 10) || 1);
 
     async function showPage(page) {
         // Both buttons stay disabled while loading, so two pages can never load at the same time.
@@ -150,21 +174,24 @@ function initItemsPage() {
         try {
             const { ids, total } = await loadIds(page);
             const results = await Promise.allSettled(ids.map(fetchItem));
-            // Some listed items have no public record, so items that fail to load are left out.
             const items = results.filter(result => result.status === 'fulfilled').map(result => result.value);
-            if (ids.length > 0 && items.length === 0) {
-                throw new Error('None of the items could be loaded');
+            // Some listed items have no public record. Those are left out, but other failures are reported.
+            const failures = results.filter(result =>
+                result.status === 'rejected' && !(result.reason instanceof NotFoundError));
+            if (failures.length > 0 && items.length === 0) {
+                throw failures[0].reason;
             }
 
             itemsList.append(...items.map(createItemCard));
-            showStatus(total === 0 ? 'No items found.' : '');
+            showStatus(describeResult(items.length, failures.length, total));
             currentPage = page;
-            document.getElementById('pageNumber').textContent = page;
+            rememberPage(page);
             nextButton.disabled = page * ITEMS_PER_PAGE >= total;
         } catch (error) {
             showError(error);
             nextButton.disabled = page === currentPage;
         }
+        document.getElementById('pageNumber').textContent = currentPage;
         previousButton.disabled = currentPage === 1;
     }
 
@@ -173,9 +200,19 @@ function initItemsPage() {
     showPage(currentPage);
 }
 
+function describeResult(itemCount, failureCount, total) {
+    if (total === 0) {
+        return 'No items found.';
+    }
+    if (failureCount > 0) {
+        return `Some items could not be loaded (${failureCount}). Reload the page to try again.`;
+    }
+    return itemCount === 0 ? 'There is nothing to show on this page.' : '';
+}
+
 async function initItemPage() {
     const itemId = urlParams.get('itemId');
-    if (!itemId) {
+    if (!isId(itemId)) {
         showStatus('No item selected.');
         return;
     }
@@ -187,9 +224,14 @@ async function initItemPage() {
             createImage(item.primaryImage, item.title, 'img-fluid details-image'),
             createElement('p', 'mt-3', item.objectName || 'No description available'),
         );
+        document.title = `${item.title || 'Untitled'} - MET Museum`;
         showStatus('');
     } catch (error) {
-        showError(error);
+        if (error instanceof NotFoundError) {
+            showStatus('This item does not exist or has no public record.');
+        } else {
+            showError(error);
+        }
     }
 }
 

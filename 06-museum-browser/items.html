@@ -20,7 +20,9 @@
                         </select>
                     </li>
                 </ul>
-                <input class="form-control me-sm-2" type="search" placeholder="Search items..." aria-label="Search" id="searchBar">
+                <form action="items.html" role="search">
+                    <input class="form-control" type="search" name="search" placeholder="Search items..." aria-label="Search" id="searchBar" required>
+                </form>
             </div>
         </div>
     </nav>
@@ -30,7 +32,7 @@
         <div class="row" id="itemsList"></div>
         <div class="text-center mt-4">
             <button class="btn btn-secondary" id="previousPage" disabled>Previous</button>
-            <span id="pageNumber">1</span>
+            <span id="pageNumber" class="mx-2">1</span>
             <button class="btn btn-secondary" id="nextPage" disabled>Next</button>
         </div>
     </main>
