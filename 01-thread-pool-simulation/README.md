@@ -13,8 +13,10 @@ A defense lasts between 0.5 and 1 second and ends with a score from 5 to 10. Whe
 mvn -q compile exec:java -Dexec.args="30"
 ```
 
+Run the tests with `mvn test`. They check a short real session: the assistant never takes two students at once, the professor never takes one alone, and the session ends on time.
+
 ## Settings
 
 | Setting | Where | Default |
 | --- | --- | --- |
-| Number of students | First program argument | 100 |
+| Number of students | First program argument, from 0 to 10,000 | 100, also used if the value is not valid |
