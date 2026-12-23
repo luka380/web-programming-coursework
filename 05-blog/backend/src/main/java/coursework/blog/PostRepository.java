@@ -103,7 +103,7 @@ class PostRepository {
         post.author = row.getString("author");
         post.title = row.getString("title");
         post.content = row.getString("content");
-        post.date = row.getTimestamp("date").toString();
+        post.date = row.getTimestamp("date").toInstant().toString();
         return post;
     }
 
@@ -113,7 +113,7 @@ class PostRepository {
         comment.postId = row.getInt("post_id");
         comment.author = row.getString("author");
         comment.content = row.getString("content");
-        comment.date = row.getTimestamp("date").toString();
+        comment.date = row.getTimestamp("date").toInstant().toString();
         return comment;
     }
 }

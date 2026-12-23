@@ -18,7 +18,10 @@ import java.util.List;
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 public class PostResource {
+    // The forms in the frontend have the same limits.
     private static final int MAX_TITLE_LENGTH = 100;
+    private static final int MAX_POST_LENGTH = 5_000;
+    private static final int MAX_COMMENT_LENGTH = 500;
 
     private final PostRepository posts;
 
@@ -39,12 +42,11 @@ public class PostResource {
 
     @POST
     public Post create(Post post, @Context ContainerRequestContext request) throws SQLException {
-        if (post == null || isBlank(post.title) || isBlank(post.content)) {
+        if (post == null) {
             throw Errors.exception(400, "Title and content are required");
         }
-        if (post.title.length() > MAX_TITLE_LENGTH) {
-            throw Errors.exception(400, "Title can have at most " + MAX_TITLE_LENGTH + " characters");
-        }
+        requireText("Title", post.title, MAX_TITLE_LENGTH);
+        requireText("Content", post.content, MAX_POST_LENGTH);
         return posts.create(currentUser(request), post.title, post.content);
     }
 
@@ -52,9 +54,7 @@ public class PostResource {
     @Path("/{id}/comments")
     public Comment addComment(@PathParam("id") int postId, Comment comment, @Context ContainerRequestContext request)
             throws SQLException {
-        if (comment == null || isBlank(comment.content)) {
-            throw Errors.exception(400, "Comment is required");
-        }
+        requireText("Comment", comment == null ? null : comment.content, MAX_COMMENT_LENGTH);
         return posts.addComment(postId, currentUser(request), comment.content)
                 .orElseThrow(() -> Errors.exception(404, "Post not found"));
     }
@@ -63,7 +63,15 @@ public class PostResource {
         return (String) request.getProperty(AuthFilter.USERNAME);
     }
 
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
+    private static void requireText(String name, String value, int maxLength) {
+        if (value == null || value.isBlank()) {
+            throw Errors.exception(400, name + " is required");
+        }
+        if (value.length() > maxLength) {
+            throw Errors.exception(400, name + " can have at most " + maxLength + " characters");
+        }
+        if (value.indexOf('\0') >= 0) {
+            throw Errors.exception(400, name + " contains a character that cannot be saved");
+        }
     }
 }

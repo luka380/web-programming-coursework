@@ -26,7 +26,10 @@ public class AuthResource {
         if (credentials == null || credentials.username == null || credentials.password == null) {
             throw Errors.exception(400, "Username and password are required");
         }
-        String hash = users.findPasswordHash(credentials.username);
+        // Only valid names are looked up. PostgreSQL cannot even compare some other strings.
+        String hash = UserRepository.isValidUsername(credentials.username)
+                ? users.findPasswordHash(credentials.username)
+                : null;
         if (!Passwords.matches(credentials.password, hash)) {
             throw Errors.exception(401, "Invalid credentials");
         }

@@ -9,12 +9,11 @@ import java.sql.SQLException;
 
 /** Command-line tool that adds a blog user. The password is typed in, never passed as an argument. */
 public class CreateUser {
-    private static final int MAX_USERNAME_LENGTH = 32;
     private static final int MIN_PASSWORD_LENGTH = 8;
 
-    public static void main(String[] args) throws IOException, SQLException {
-        if (args.length != 1 || args[0].isBlank() || args[0].length() > MAX_USERNAME_LENGTH) {
-            fail("Give one username of at most " + MAX_USERNAME_LENGTH + " characters");
+    public static void main(String[] args) throws IOException {
+        if (args.length != 1 || !UserRepository.isValidUsername(args[0])) {
+            fail("Give one username with " + UserRepository.USERNAME_RULE);
         }
         Config config = Main.loadConfigOrExit();
 
@@ -25,8 +24,12 @@ public class CreateUser {
                     + Passwords.MAX_BYTES + " bytes");
         }
 
-        if (!new UserRepository(new Database(config)).create(args[0], Passwords.hash(password))) {
-            fail("User " + args[0] + " already exists");
+        try {
+            if (!new UserRepository(new Database(config)).create(args[0], Passwords.hash(password))) {
+                fail("User " + args[0] + " already exists");
+            }
+        } catch (SQLException e) {
+            fail("Could not save the user: " + e.getMessage());
         }
         System.out.println("Created user " + args[0]);
     }

@@ -4,12 +4,20 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.regex.Pattern;
 
 class UserRepository {
+    static final String USERNAME_RULE = "1 to 32 letters, digits, dots, dashes or underscores";
+    private static final Pattern USERNAME = Pattern.compile("[\\p{L}\\p{N}._-]{1,32}");
+
     private final Database database;
 
     UserRepository(Database database) {
         this.database = database;
+    }
+
+    static boolean isValidUsername(String username) {
+        return USERNAME.matcher(username).matches();
     }
 
     /** Returns the user's password hash, or null if there is no such user. */
