@@ -11,7 +11,7 @@ import java.util.TreeMap;
 abstract class HttpMessage {
     static final String HTTP_VERSION = "HTTP/1.0";
     private static final int MAX_LINE_BYTES = 8 * 1024;
-    private static final int MAX_BODY_BYTES = 1024 * 1024;
+    private static final int MAX_HEADERS = 100;
 
     // Header names are case-insensitive in HTTP.
     private final Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -51,26 +51,36 @@ abstract class HttpMessage {
     }
 
     /** Reads headers and body from a stream whose start line has already been consumed. */
-    void readHeadersAndBody(InputStream in) throws IOException {
+    void readHeadersAndBody(InputStream in, int maxBodyBytes) throws IOException {
         String line;
-        while (!(line = readLine(in)).isEmpty()) {
+        for (int count = 0; !(line = readLine(in)).isEmpty(); count++) {
             String[] parts = line.split(":", 2);
-            if (parts.length == 2) {
-                setHeader(parts[0].strip(), parts[1].strip());
+            if (parts.length != 2 || parts[0].isBlank() || count == MAX_HEADERS) {
+                throw new MalformedMessageException("Invalid headers");
+            }
+            String previous = headers.put(parts[0].strip(), parts[1].strip());
+            if (previous != null && parts[0].strip().equalsIgnoreCase("Content-Length")) {
+                throw new MalformedMessageException("More than one Content-Length");
             }
         }
-        setBody(new String(readBody(in), StandardCharsets.UTF_8));
+        if (header("Transfer-Encoding") != null) {
+            throw new MalformedMessageException(501, "Transfer-Encoding is not supported");
+        }
+        setBody(new String(readBody(in, maxBodyBytes), StandardCharsets.UTF_8));
     }
 
-    private byte[] readBody(InputStream in) throws IOException {
+    private byte[] readBody(InputStream in, int maxBodyBytes) throws IOException {
         int length;
         try {
             length = Integer.parseInt(headers.getOrDefault("Content-Length", "0"));
         } catch (NumberFormatException e) {
             throw new MalformedMessageException("Invalid Content-Length");
         }
-        if (length < 0 || length > MAX_BODY_BYTES) {
-            throw new MalformedMessageException("Unsupported Content-Length");
+        if (length < 0) {
+            throw new MalformedMessageException("Invalid Content-Length");
+        }
+        if (length > maxBodyBytes) {
+            throw new MalformedMessageException(413, "The body can have at most " + maxBodyBytes + " bytes");
         }
         byte[] bytes = in.readNBytes(length);
         if (bytes.length < length) {
@@ -93,11 +103,5 @@ abstract class HttpMessage {
             line.write(next);
         }
         return line.toString(StandardCharsets.UTF_8).stripTrailing();
-    }
-
-    static class MalformedMessageException extends IOException {
-        MalformedMessageException(String message) {
-            super(message);
-        }
     }
 }

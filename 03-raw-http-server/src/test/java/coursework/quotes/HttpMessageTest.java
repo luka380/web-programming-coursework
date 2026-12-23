@@ -23,16 +23,17 @@ class HttpMessageTest {
     void readsMultilineBodyAndIgnoresHeaderCase() throws IOException {
         HttpRequest request = parse("POST /save-quote HTTP/1.1\r\ncontent-length: 6\r\n\r\na\r\nb\r\n");
 
-        assertEquals("POST /save-quote", request.route());
+        assertEquals("POST", request.method());
+        assertEquals("/save-quote", request.path());
         assertEquals("a\r\nb\r\n", request.body());
     }
 
     @Test
     void rejectsMalformedRequests() {
-        assertThrows(HttpMessage.MalformedMessageException.class, () -> parse("nonsense\r\n\r\n"));
-        assertThrows(HttpMessage.MalformedMessageException.class,
+        assertThrows(MalformedMessageException.class, () -> parse("nonsense\r\n\r\n"));
+        assertThrows(MalformedMessageException.class,
                 () -> parse("POST / HTTP/1.0\r\nContent-Length: many\r\n\r\n"));
-        assertThrows(HttpMessage.MalformedMessageException.class,
+        assertThrows(MalformedMessageException.class,
                 () -> parse("POST / HTTP/1.0\r\nContent-Length: 10\r\n\r\nshort"));
     }
 

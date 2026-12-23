@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 class HttpRequest extends HttpMessage {
+    private static final int MAX_BODY_BYTES = 64 * 1024;
+
     private final String method;
     private final String path;
 
@@ -14,21 +16,25 @@ class HttpRequest extends HttpMessage {
 
     static HttpRequest read(InputStream in) throws IOException {
         String[] requestLine = readLine(in).split(" ");
-        if (requestLine.length != 3) {
+        if (requestLine.length != 3 || !requestLine[1].startsWith("/") || !requestLine[2].startsWith("HTTP/1.")) {
             throw new MalformedMessageException("Invalid request line");
         }
         HttpRequest request = new HttpRequest(requestLine[0], requestLine[1]);
-        request.readHeadersAndBody(in);
+        request.readHeadersAndBody(in, MAX_BODY_BYTES);
         return request;
     }
 
-    /** Method and path together, for example "GET /quotes". */
-    String route() {
-        return method + " " + path;
+    String method() {
+        return method;
+    }
+
+    /** The requested path without the query string. No page in this project uses a query string. */
+    String path() {
+        return path.split("\\?", 2)[0];
     }
 
     @Override
     String startLine() {
-        return route() + " " + HTTP_VERSION;
+        return method + " " + path + " " + HTTP_VERSION;
     }
 }

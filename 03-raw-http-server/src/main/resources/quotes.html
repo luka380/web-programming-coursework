@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quotes App</title>
+    <title>Quotes</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -12,6 +12,7 @@
             padding: 20px;
         }
         input, button {
+            box-sizing: border-box;
             display: block;
             width: 100%;
             margin: 10px 0;
@@ -21,54 +22,82 @@
             border: 1px solid #ccc;
             padding: 10px;
             margin: 5px 0;
+            overflow-wrap: anywhere;
+        }
+        #message {
+            color: #b00020;
         }
     </style>
 </head>
 <body>
-    <h2>Author</h2>
-    <input type="text" id="author" placeholder="Author">
-    <h2>Quote</h2>
-    <input type="text" id="quote" placeholder="Quote">
-    <button onclick="saveQuote()">Save Quote</button>
+    <h1>Quotes</h1>
+    <form id="quote-form">
+        <label>Author <input type="text" id="author" maxlength="100" required></label>
+        <label>Quote <input type="text" id="quote" maxlength="500" required></label>
+        <button type="submit" id="save-button">Save quote</button>
+        <p id="message" role="status"></p>
+    </form>
 
-    <h2>Quote of the day:</h2>
+    <h2>Quote of the day</h2>
     <p id="quote-of-the-day"><i>Loading...</i></p>
 
-    <h2>Saved Quotes</h2>
+    <h2>Saved quotes</h2>
     <div id="saved-quotes"></div>
 
     <script>
-        async function fetchQuotes() {
-            const response = await fetch('/quotesData');
-            const data = await response.json();
-            document.getElementById("quote-of-the-day").innerText = data.quoteOfTheDay;
+        const form = document.getElementById("quote-form");
+        const author = document.getElementById("author");
+        const quote = document.getElementById("quote");
+        const message = document.getElementById("message");
 
-            const quotesDiv = document.getElementById("saved-quotes");
-            quotesDiv.innerHTML = "";
-            data.quotes.forEach(q => {
-                const div = document.createElement("div");
-                div.classList.add("quote-box");
-                div.innerText = `${q.author}: "${q.quote}"`;
-                quotesDiv.appendChild(div);
-            });
+        async function loadQuotes() {
+            const response = await fetch("/quotesData");
+            if (!response.ok) {
+                throw new Error(await response.text());
+            }
+            const data = await response.json();
+            document.getElementById("quote-of-the-day").textContent = data.quoteOfTheDay;
+            document.getElementById("saved-quotes").replaceChildren(...data.quotes.map(q => {
+                const box = document.createElement("div");
+                box.className = "quote-box";
+                box.textContent = `${q.author}: "${q.quote}"`;
+                return box;
+            }));
         }
 
         async function saveQuote() {
-            const author = document.getElementById("author").value;
-            const quote = document.getElementById("quote").value;
-
-            document.getElementById("author").value = "";
-            document.getElementById("quote").value = "";
-
-            await fetch('/save-quote', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ author: author, quote: quote })
+            const response = await fetch("/save-quote", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ author: author.value, quote: quote.value })
             });
-            fetchQuotes();
+            if (!response.ok) {
+                throw new Error(await response.text());
+            }
+            form.reset();
+            await loadQuotes();
         }
 
-        fetchQuotes();
+        /** Runs an action and shows a message if it fails. */
+        async function attempt(action) {
+            message.textContent = "";
+            try {
+                await action();
+            } catch (error) {
+                // fetch() throws a TypeError when it cannot reach the server.
+                message.textContent = error instanceof TypeError ? "The server cannot be reached." : error.message;
+            }
+        }
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const button = document.getElementById("save-button");
+            button.disabled = true;
+            await attempt(saveQuote);
+            button.disabled = false;
+        });
+
+        attempt(loadQuotes);
     </script>
 </body>
 </html>

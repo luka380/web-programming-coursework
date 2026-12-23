@@ -5,12 +5,20 @@ import java.io.InputStream;
 import java.util.Map;
 
 class HttpResponse extends HttpMessage {
-    private static final Map<Integer, String> REASONS = Map.of(
-            200, "OK",
-            303, "See Other",
-            400, "Bad Request",
-            404, "Not Found",
-            500, "Internal Server Error");
+    /** Responses are only read from the other service, which can return every saved quote at once. */
+    private static final int MAX_BODY_BYTES = 8 * 1024 * 1024;
+    private static final Map<Integer, String> REASONS = Map.ofEntries(
+            Map.entry(200, "OK"),
+            Map.entry(303, "See Other"),
+            Map.entry(400, "Bad Request"),
+            Map.entry(404, "Not Found"),
+            Map.entry(405, "Method Not Allowed"),
+            Map.entry(408, "Request Timeout"),
+            Map.entry(413, "Content Too Large"),
+            Map.entry(415, "Unsupported Media Type"),
+            Map.entry(500, "Internal Server Error"),
+            Map.entry(501, "Not Implemented"),
+            Map.entry(502, "Bad Gateway"));
 
     private final int status;
 
@@ -18,16 +26,16 @@ class HttpResponse extends HttpMessage {
         this.status = status;
     }
 
-    static HttpResponse status(int status) {
-        return new HttpResponse(status);
+    static HttpResponse error(int status, String message) {
+        return withBody(status, "text/plain; charset=UTF-8", message);
     }
 
     static HttpResponse json(String body) {
-        return ok("application/json", body);
+        return withBody(200, "application/json", body);
     }
 
     static HttpResponse html(String body) {
-        return ok("text/html; charset=UTF-8", body);
+        return withBody(200, "text/html; charset=UTF-8", body);
     }
 
     static HttpResponse seeOther(String location) {
@@ -36,8 +44,8 @@ class HttpResponse extends HttpMessage {
         return response;
     }
 
-    private static HttpResponse ok(String contentType, String body) {
-        HttpResponse response = new HttpResponse(200);
+    private static HttpResponse withBody(int status, String contentType, String body) {
+        HttpResponse response = new HttpResponse(status);
         response.setHeader("Content-Type", contentType);
         response.setBody(body);
         return response;
@@ -51,7 +59,7 @@ class HttpResponse extends HttpMessage {
         } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
             throw new MalformedMessageException("Invalid status line");
         }
-        response.readHeadersAndBody(in);
+        response.readHeadersAndBody(in, MAX_BODY_BYTES);
         return response;
     }
 

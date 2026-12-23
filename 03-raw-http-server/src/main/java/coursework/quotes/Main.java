@@ -20,25 +20,36 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         while (scanner.hasNextLine()) {
             switch (scanner.nextLine().strip()) {
-                case "start" -> {
-                    for (HttpServer server : servers) {
-                        server.start();
-                    }
-                }
+                case "start" -> start(servers);
                 case "stop" -> {
                     for (HttpServer server : servers) {
                         server.stop();
                     }
                 }
                 case "exit" -> {
-                    for (HttpServer server : servers) {
-                        if (server.isRunning()) {
-                            server.stop();
-                        }
-                    }
+                    stopRunning(servers);
                     return;
                 }
                 default -> System.out.println("Unknown command");
+            }
+        }
+    }
+
+    private static void start(List<HttpServer> servers) throws IOException {
+        try {
+            for (HttpServer server : servers) {
+                server.start();
+            }
+        } catch (IOException e) {
+            System.out.println(e.getMessage());
+            stopRunning(servers);
+        }
+    }
+
+    private static void stopRunning(List<HttpServer> servers) throws IOException {
+        for (HttpServer server : servers) {
+            if (server.isRunning()) {
+                server.stop();
             }
         }
     }
