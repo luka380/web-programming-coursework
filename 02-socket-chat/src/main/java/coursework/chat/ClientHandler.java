@@ -56,6 +56,8 @@ class ClientHandler implements Runnable {
     public void run() {
         try {
             socket.setKeepAlive(true);
+            // Sends short messages at once. By default, the system can hold them back to fill a larger packet.
+            socket.setTcpNoDelay(true);
             LineReader in = new LineReader(
                     new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8)),
                     ChatProtocol.MAX_MESSAGE_LENGTH);

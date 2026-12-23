@@ -40,6 +40,8 @@ public class ChatClient {
              BufferedReader in = new BufferedReader(
                      new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
              PrintWriter out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8)) {
+            // Sends each typed line at once.
+            socket.setTcpNoDelay(true);
             if (register(in, out)) {
                 Thread printer = Thread.ofPlatform().daemon().start(() -> printMessages(in));
                 sendMessages(out);
