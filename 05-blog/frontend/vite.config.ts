@@ -6,6 +6,6 @@ export default defineConfig({
   test: { environment: 'jsdom' },
   server: {
     // In development the API runs separately; the proxy keeps both on one origin.
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': `http://127.0.0.1:${process.env.PORT ?? 8080}` },
   },
 });

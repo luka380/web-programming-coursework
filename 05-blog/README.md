@@ -48,7 +48,7 @@ A small blog where logged-in users write posts and comment on them.
    mvn -q compile exec:java
    ```
 
-For frontend development, keep the backend on port 8080 and run `npm run dev` in `frontend`. It forwards API calls to the backend.
+For frontend development, keep the backend running and run `npm run dev` in `frontend`, with the same settings loaded. It forwards API calls to the backend's `PORT`.
 
 ## Tests
 
