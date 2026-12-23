@@ -15,9 +15,13 @@ University coursework from my Web Programming and Scripting Languages courses. E
 
 - Java 21 and Maven 3.9 for projects 01 to 05
 - Node.js 24 and Docker for project 05
-- A web browser for project 06
+- A web browser for project 06, and Node.js 24 to run its tests
 
 Other versions may work, but these are the ones I tested with.
+
+## Tests
+
+Every project has automated tests, and its README says how to run them. The server projects are tested by starting the real server and sending it requests. [GitHub Actions](.github/workflows/ci.yml) builds and tests all six on every push.
 
 ## Secrets
 
@@ -25,4 +29,4 @@ No passwords or keys are stored in this repository. Projects 04 and 05 read them
 
 ## About the code
 
-These are learning projects, not production software. Before publishing, I cleaned up the original assignments: English names, bug fixes, a few tests, and secrets moved to environment variables. The interface of the meal ordering app is partly in Serbian, as it was in the assignment.
+These are learning projects, not production software. Before publishing, I reworked my original solutions: English names and screens, bug fixes, input checks, tests, and secrets moved to environment variables. The servers in projects 03, 04 and 05 accept connections only from the computer they run on, because none of them uses HTTPS.
